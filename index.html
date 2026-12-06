@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>食物热量与健康分析</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800;900&family=Noto+Sans+SC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE friendly but precise, a kitchen tool you trust
+   IDEA the printed nutrition-facts panel on a food pack, read and judged for you
+   PICTURE a bold black-ruled nutrition label beside a large calorie figure and an A–E health scale
+   COLOUR white ground, deep leaf-green header field, green/amber/tomato verdict accents
+   TYPE Archivo 800/900 for numbers and the label, Noto Sans SC for Chinese text
+   LAYOUT laptop: search on the green band, label left + verdict right, log and food library below; phone: stacked */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0c130f);--ink:light-dark(#12201a,#eaf3ed);--mute:light-dark(#53645a,#a3b5aa);--line:light-dark(#dfe7e2,#24342b);--soft:light-dark(#f3f7f4,#131d17);--band:light-dark(#1d5c3a,#12361f);--good:light-dark(#1b8346,#3fbf72);--mid:light-dark(#b97800,#f2b134);--bad:light-dark(#cf3b25,#ff6b52)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans SC",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2{font-family:Archivo,"Noto Sans SC",sans-serif;font-weight:900;line-height:1.1;text-wrap:balance;margin:0}
+h1{font-size:clamp(30px,4.4vw,48px)}h2{font-size:clamp(24px,3vw,32px);margin-bottom:14px}
+.num{font-family:Archivo,sans-serif;font-variant-numeric:tabular-nums}
+:focus-visible{outline:3px solid var(--mid);outline-offset:2px;border-radius:6px}
+button,input,select{font:inherit;font-size:16px;color:inherit}
+.btn{min-height:44px;padding:0 18px;border-radius:999px;border:1.5px solid var(--ink);background:none;cursor:pointer;font-weight:700;white-space:nowrap}
+.btn.pri{background:var(--good);border-color:var(--good);color:#fff}
+.btn:hover{filter:brightness(1.08)}
+/* header band */
+header{background:var(--band);color:#fff}
+header p{margin:8px 0 22px;color:#cfe6d7;max-width:60ch}
+.search{position:relative;max-width:680px}
+.search input{width:100%;height:56px;border-radius:14px;border:0;padding:0 18px;background:#fff;color:#12201a;font-size:17px;box-shadow:0 10px 30px -12px rgba(0,0,0,.5)}
+.sug{position:absolute;left:0;right:0;top:62px;z-index:5;background:var(--bg);color:var(--ink);border-radius:14px;box-shadow:0 18px 40px -14px rgba(0,0,0,.45);overflow:hidden;list-style:none;margin:0;padding:6px}
+.sug[hidden]{display:none}
+.sug li{display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:10px;cursor:pointer}
+.sug li[aria-selected=true],.sug li:hover{background:var(--soft)}
+.sug small{color:var(--mute);margin-left:auto;white-space:nowrap}
+.up{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin-top:14px}
+.up span{color:#cfe6d7;font-size:14px}
+.upbtn{background:#fff;color:#12201a;border-color:#fff}
+.up[hidden],.shot[hidden]{display:none}
+.shot{display:flex;gap:16px;align-items:flex-start;margin-top:16px;max-width:680px;background:rgba(255,255,255,.1);border-radius:14px;padding:12px}
+.shot img{width:110px;height:110px;object-fit:cover;border-radius:10px;flex:none;background:rgba(255,255,255,.15)}
+.shot p{margin:0 0 8px}
+.pitems{display:flex;flex-wrap:wrap;gap:8px}
+.pitems .chip{background:#fff;color:#12201a;border-color:#fff}
+.pitems .chip[aria-pressed=true]{background:#12201a;color:#fff;border-color:#fff}
+.pitems .all{background:none;color:#fff}
+@media(max-width:480px){.shot img{width:76px;height:76px}}
+.dot{width:26px;height:26px;flex:none;border-radius:7px;display:grid;place-items:center;font:800 14px Archivo,sans-serif;color:#fff}
+.gA{background:#1b8346}.gB{background:#6fb33a}.gC{background:#e3b414;color:#2a2000}.gD{background:#e67825}.gE{background:#cf3b25}
+/* main result */
+.main{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:clamp(20px,3vw,44px);align-items:start}
+.label{border:2px solid var(--ink);padding:12px 14px 14px;font-family:Archivo,"Noto Sans SC",sans-serif}
+.label h3{font:900 30px/1 Archivo,"Noto Sans SC",sans-serif;margin:0 0 4px}
+.label .sub{font-size:14px;color:var(--mute);border-bottom:10px solid var(--ink);padding-bottom:8px}
+.label table{width:100%;border-collapse:collapse;font-size:15px}
+.label th,.label td{padding:6px 0;border-bottom:1px solid var(--ink);text-align:right;white-space:nowrap}
+.label th:first-child,.label td:first-child{text-align:left;white-space:normal}
+.label thead th{font-size:13px;color:var(--mute);font-weight:600}
+.label tr.big td{font-size:22px;font-weight:900;border-bottom:5px solid var(--ink)}
+.label td.in{padding-left:16px;font-weight:500}
+.label .foot{font-size:12px;color:var(--mute);margin-top:8px}
+.portion{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 18px}
+.portion label{font-weight:700;margin-right:4px}
+.gram{display:flex;align-items:center;border:1.5px solid var(--line);border-radius:12px;overflow:hidden}
+.gram input{width:84px;height:44px;border:0;background:none;text-align:right;padding:0 6px;font-family:Archivo,sans-serif;font-weight:700}
+.gram span{padding:0 12px 0 2px;color:var(--mute)}
+.chip{min-height:44px;padding:0 14px;border-radius:999px;border:1.5px solid var(--line);background:var(--soft);cursor:pointer;white-space:nowrap}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.kcal{font:900 clamp(56px,9vw,104px)/.95 Archivo,sans-serif;letter-spacing:-.03em}
+.kcal small{font-size:.3em;font-weight:700;letter-spacing:0;margin-left:6px}
+.of{color:var(--mute);margin:6px 0 16px}
+.meter{height:12px;border-radius:99px;background:var(--soft);overflow:hidden;margin:-6px 0 22px;border:1px solid var(--line)}
+.meter i{display:block;height:100%;background:var(--ink);border-radius:99px;transition:width .5s}
+.scale{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-bottom:12px}
+.scale b{height:46px;border-radius:8px;display:grid;place-items:center;font:800 20px Archivo,sans-serif;color:#fff;opacity:.28;transition:transform .3s,opacity .3s}
+.scale b.on{opacity:1;transform:scaleY(1.22);box-shadow:0 6px 16px -6px rgba(0,0,0,.5)}
+.verdict{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px;margin:18px 0 10px}
+.pill{font-weight:900;font-size:22px;padding:4px 16px;border-radius:999px;color:#fff}
+.v-good{background:var(--good)}.v-mid{background:var(--mid)}.v-bad{background:var(--bad)}
+.why{list-style:none;padding:0;margin:0 0 18px;display:grid;gap:6px}
+.why li{display:flex;gap:10px;align-items:baseline}
+.why li::before{content:"";flex:none;width:10px;height:10px;border-radius:50%;background:var(--good);transform:translateY(-1px)}
+.why li.neg::before{background:var(--bad)}.why li.neu::before{background:var(--mid)}
+.burn{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:18px}
+.burn div{background:var(--soft);border-radius:12px;padding:10px 12px}
+.burn b{display:block;font:800 24px Archivo,sans-serif}
+.burn span{font-size:14px;color:var(--mute)}
+/* log + library */
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,3vw,44px)}
+.logtop{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:10px}
+.tot{font:900 34px Archivo,sans-serif}
+.tot small{font-size:15px;color:var(--mute);font-weight:600}
+.loglist{list-style:none;margin:0 0 12px;padding:0}
+.loglist li{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.loglist .n{flex:1}.loglist .n small{display:block;color:var(--mute)}
+.x{width:44px;height:44px;border:0;background:none;cursor:pointer;color:var(--mute);font-size:22px;border-radius:10px}
+.x:hover{background:var(--soft);color:var(--bad)}
+.empty{color:var(--mute);padding:14px 0}
+.tgt{display:flex;align-items:center;gap:8px;color:var(--mute);font-size:14px}
+.tgt input{width:90px;height:44px;border:1.5px solid var(--line);border-radius:10px;background:none;text-align:right;padding:0 8px}
+.cats{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px}
+.food{display:flex;gap:10px;align-items:center;text-align:left;padding:10px;border:1.5px solid var(--line);border-radius:12px;background:none;cursor:pointer;min-height:56px}
+.food:hover{border-color:var(--ink)}
+.food small{display:block;color:var(--mute);font-size:13px}
+details{border-top:1px solid var(--line);padding-top:14px;margin-top:18px}
+summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+.form{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:10px}
+.form label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
+.form input{height:44px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);padding:0 10px}
+.form .wide{grid-column:1/-1}
+.form .ck{display:flex;align-items:center;gap:8px;color:var(--ink)}
+.form .ck input{width:22px;height:22px}
+.note{font-size:13px;color:var(--mute)}
+@media(max-width:860px){.main,.cols{grid-template-columns:minmax(0,1fr)}.res{order:-1}}
+@media(max-width:420px){.burn b{font-size:20px}.label h3{font-size:24px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="band">
+  <div class="wrap">
+    <h1>这份食物有多少卡路里？健康吗？</h1>
+    <p>输入食物名称（中文、英文或马来文都可以），选择分量，立刻看到热量、营养成分和健康评级。</p>
+    <div class="search">
+      <input id="q" type="search" autocomplete="off" placeholder="例如：椰浆饭、苹果、bubble tea…" aria-label="搜索食物" role="combobox" aria-controls="sug" aria-expanded="false">
+      <ul id="sug" class="sug" role="listbox" hidden></ul>
+    </div>
+    <div class="up" id="up" hidden>
+      <button class="btn upbtn" id="upbtn" type="button">上传或拍摄食物照片</button>
+      <input type="file" id="file" accept="image/*" hidden>
+      <span>AI 会识别照片里的食物，并估算分量和热量</span>
+    </div>
+    <div class="shot" id="shot" hidden>
+      <img id="thumb" alt="上传的食物照片">
+      <div><p id="pstat" aria-live="polite"></p><div class="pitems" id="pitems"></div></div>
+    </div>
+  </div>
+</header>
+
+<section class="band">
+  <div class="wrap main">
+    <div class="label" id="label"></div>
+    <div class="res">
+      <div class="portion" id="portion"></div>
+      <div class="kcal num" id="kcal"></div>
+      <div class="of" id="of"></div>
+      <div class="meter"><i id="meter"></i></div>
+      <div class="scale" id="scale"></div>
+      <div class="verdict" id="verdict"></div>
+      <ul class="why" id="why"></ul>
+      <div class="burn" id="burn"></div>
+      <button class="btn pri" id="add">加入今日记录</button>
+    </div>
+  </div>
+</section>
+
+<section class="band" style="background:var(--soft)">
+  <div class="wrap cols">
+    <div>
+      <h2>今日记录</h2>
+      <div class="logtop">
+        <div class="tot num" id="tot"></div>
+        <label class="tgt">每日目标 <input id="target" type="number" min="800" max="5000" step="50" class="num"> kcal</label>
+      </div>
+      <div class="meter" style="margin:4px 0 14px"><i id="tmeter"></i></div>
+      <ul class="loglist" id="log"></ul>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn" id="undo" hidden>撤销删除</button>
+        <button class="btn" id="clear">清空今天</button>
+      </div>
+    </div>
+    <div>
+      <h2>食物库</h2>
+      <div class="cats" id="cats"></div>
+      <div class="grid" id="grid"></div>
+      <details id="cust">
+        <summary>找不到？按包装上的营养标签添加自定义食物</summary>
+        <form class="form" id="cform">
+          <label class="wide">食物名称<input name="zh" required maxlength="30" placeholder="例如：某牌燕麦饼干"></label>
+          <label>热量 kcal /100g<input name="kcal" type="number" step="any" min="0" required></label>
+          <label>蛋白质 g<input name="p" type="number" step="any" min="0" value="0"></label>
+          <label>脂肪 g<input name="f" type="number" step="any" min="0" value="0"></label>
+          <label>饱和脂肪 g<input name="sf" type="number" step="any" min="0" value="0"></label>
+          <label>碳水化合物 g<input name="c" type="number" step="any" min="0" value="0"></label>
+          <label>糖 g<input name="su" type="number" step="any" min="0" value="0"></label>
+          <label>膳食纤维 g<input name="fi" type="number" step="any" min="0" value="0"></label>
+          <label>钠 mg<input name="na" type="number" step="any" min="0" value="0"></label>
+          <label>一份的克数<input name="srv" type="number" step="any" min="1" value="100"></label>
+          <label class="ck"><input name="d" type="checkbox"> 这是饮料（按 100ml 计）</label>
+          <label class="ck"><input name="u" type="checkbox"> 超加工食品（配料表很长、含添加剂）</label>
+          <div class="wide"><button class="btn pri" type="submit">添加并分析</button></div>
+        </form>
+      </details>
+    </div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <details open>
+      <summary>健康评级是怎么算的？</summary>
+      <p class="note" style="max-width:75ch">评级参考欧洲 Nutri-Score 营养评分方法：按每 100g（饮料按 100ml）计算，热量、糖、饱和脂肪、钠越高扣分越多；膳食纤维、蛋白质、蔬果含量越高加分越多，得出 A–E 五级。A/B 判为“健康”，C 为“适量”，D/E 为“不健康”。超加工食品最高只能评为“适量”，含酒精饮品一律判为“不健康”。营养素百分比按中国营养素参考值（NRV）计算。食物库数值为常见参考值，不同做法和品牌会有差异，仅供日常参考，不能代替医生或营养师的建议。</p>
+    </details>
+  </div>
+</section>
+
+<script>
+{
+// [中文, 英文/马来文, 类别, kcal, 蛋白质, 脂肪, 饱和脂肪, 碳水, 糖, 纤维, 钠mg, 蔬果坚果%, NOVA加工等级, 一份克数, 一份说明, 标记 d=饮料 a=酒精 w=水]  数值每 100g / 100ml
+const RAW=[
+["苹果","apple","水果",52,.3,.2,0,13.8,10.4,2.4,1,100,1,180,"一个"],
+["香蕉","banana pisang","水果",89,1.1,.3,.1,22.8,12.2,2.6,1,100,1,120,"一根"],
+["橙子","orange oren","水果",47,.9,.1,0,11.8,9.4,2.4,0,100,1,150,"一个"],
+["西瓜","watermelon tembikai","水果",30,.6,.2,0,7.6,6.2,.4,1,100,1,300,"一大块"],
+["榴莲","durian","水果",147,1.5,5.3,1,27.1,18,3.8,2,100,1,100,"三四粒"],
+["芒果","mango mangga","水果",60,.8,.4,.1,15,13.7,1.6,1,100,1,200,"一个"],
+["牛油果","avocado","水果",160,2,14.7,2.1,8.5,.7,6.7,7,100,1,100,"半个"],
+["西兰花","broccoli","蔬菜",34,2.8,.4,0,6.6,1.7,2.6,33,100,1,100,"一份"],
+["菠菜","spinach bayam","蔬菜",23,2.9,.4,.1,3.6,.4,2.2,79,100,1,100,"一份"],
+["胡萝卜","carrot lobak merah","蔬菜",41,.9,.2,0,9.6,4.7,2.8,69,100,1,80,"一根"],
+["番茄","tomato tomato","蔬菜",18,.9,.2,0,3.9,2.6,1.2,5,100,1,120,"一个"],
+["蔬菜沙拉（无酱）","green salad","蔬菜",20,1.4,.2,0,3.6,1.7,1.8,30,100,1,150,"一碗"],
+["红薯","sweet potato ubi keledek","主食",86,1.6,.1,0,20.1,4.2,3,55,0,1,150,"一个"],
+["马铃薯（水煮）","boiled potato kentang","主食",87,1.9,.1,0,20.1,.9,1.8,4,0,1,150,"一个"],
+["白米饭","white rice nasi putih","主食",130,2.7,.3,.1,28.2,.1,.4,1,0,1,200,"一碗"],
+["糙米饭","brown rice","主食",112,2.3,.8,.2,23.5,.4,1.8,5,0,1,200,"一碗"],
+["白面包","white bread roti","主食",265,9,3.2,.7,49,5,2.7,490,0,4,30,"一片"],
+["全麦面包","wholemeal bread","主食",247,13,3.4,.7,41,6,7,450,0,3,35,"一片"],
+["燕麦片","oats oatmeal","主食",389,16.9,6.9,1.2,66.3,1,10.6,2,0,1,40,"一份（干）"],
+["意大利面（煮熟）","pasta spaghetti","主食",158,5.8,.9,.2,30.9,.6,1.8,1,0,1,200,"一盘"],
+["方便面","instant noodles maggi mee segera","主食",440,9,17,8,62,2,2.5,1700,0,4,85,"一包"],
+["鸡胸肉","chicken breast","肉蛋豆",165,31,3.6,1,0,0,0,74,0,1,120,"一块"],
+["鸡蛋","egg telur","肉蛋豆",143,12.6,9.5,3.1,.7,.4,0,142,0,1,50,"一个"],
+["三文鱼","salmon","肉蛋豆",208,20,13,3.1,0,0,0,59,0,1,120,"一块"],
+["虾","shrimp prawn udang","肉蛋豆",99,24,.3,.1,.2,0,0,111,0,1,100,"一份"],
+["豆腐","tofu tauhu","肉蛋豆",76,8,4.8,.7,1.9,.3,.3,7,0,3,150,"一块"],
+["牛排","beef steak","肉蛋豆",250,26,15,6,0,0,0,60,0,1,150,"一块"],
+["五花肉","pork belly","肉蛋豆",518,9.3,53,19,0,0,0,32,0,1,100,"一份"],
+["香肠","sausage sosej","肉蛋豆",301,12,27,10,2,1,0,850,0,4,50,"两根"],
+["培根","bacon","肉蛋豆",541,37,42,14,1.4,0,0,1717,0,4,30,"三片"],
+["全脂牛奶","whole milk susu","奶制品",61,3.2,3.3,1.9,4.8,4.8,0,43,0,1,250,"一杯"],
+["原味酸奶","plain yogurt","奶制品",61,3.5,3.3,2.1,4.7,4.7,0,46,0,1,150,"一杯"],
+["奶酪","cheese cheddar keju","奶制品",403,25,33,21,1.3,.5,0,621,0,3,30,"一片"],
+["杏仁","almonds badam","零食甜点",579,21,50,3.8,22,4.4,12.5,1,100,1,30,"一小把"],
+["花生","peanuts kacang","零食甜点",585,24,50,7,21,4,8,6,0,1,30,"一小把"],
+["薯片","potato chips kerepek","零食甜点",536,7,35,3.5,53,.3,4.8,525,0,4,30,"一小包"],
+["牛奶巧克力","milk chocolate coklat","零食甜点",535,7.7,30,18.5,59,51.5,3.4,79,0,4,40,"一条"],
+["黑巧克力 70%","dark chocolate","零食甜点",598,7.8,43,24.5,46,24,10.9,20,0,3,25,"几块"],
+["曲奇饼干","cookies biskut","零食甜点",480,5.5,22,10,65,33,2,370,0,4,30,"三块"],
+["冰淇淋","ice cream aiskrim","零食甜点",207,3.5,11,6.8,23.6,21.2,.7,80,0,4,70,"一球"],
+["蛋糕","cake kek","零食甜点",380,4.5,18,7,51,36,1,320,0,4,80,"一块"],
+["甜甜圈","donut","零食甜点",452,4.9,25,11,51,23,1.7,370,0,4,60,"一个"],
+["汉堡","hamburger burger","快餐",250,12.5,10,3.8,28,5.5,1.5,480,0,4,120,"一个"],
+["炸薯条","french fries","快餐",312,3.4,15,2.3,41,.3,3.8,210,0,4,117,"中份"],
+["炸鸡","fried chicken ayam goreng","快餐",290,20,18,4.5,11,0,.5,620,0,3,150,"两块"],
+["披萨","pizza","快餐",266,11,10,4.5,33,3.6,2.3,598,0,4,107,"一片"],
+["寿司","sushi","快餐",143,5.5,1,.3,28,4.5,.6,430,0,3,200,"八件"],
+["椰浆饭","nasi lemak","本地美食",195,5.5,9,5.5,23,2.5,1.5,380,0,3,300,"一份"],
+["印度煎饼","roti canai","本地美食",300,7.5,11,5,44,2.5,2,450,0,3,95,"一片"],
+["炒粿条","char kway teow","本地美食",195,5.5,9.5,3.5,22,2,1.2,520,0,3,380,"一盘"],
+["海南鸡饭","chicken rice nasi ayam","本地美食",160,7,6,1.8,20,.5,.5,330,0,3,380,"一份"],
+["咖喱叻沙","curry laksa","本地美食",105,4.5,5.5,3.5,9.5,1.5,1,450,0,3,550,"一碗"],
+["沙爹","satay sate","本地美食",225,18,13,4,9,6,1,420,0,3,100,"五串"],
+["咖椰吐司","kaya toast roti bakar","本地美食",340,6,15,8,46,20,1.5,380,0,4,70,"一份"],
+["咖喱角","curry puff karipap","本地美食",340,5.5,19,7,37,3,2,350,0,3,70,"一个"],
+["肉骨茶","bak kut teh","本地美食",85,7,5.5,2,1.5,.5,.2,420,0,1,450,"一碗"],
+["炒饭","fried rice nasi goreng","本地美食",175,4.5,6,1.2,25,.8,.8,420,0,3,350,"一盘"],
+["白开水","water air kosong","饮料",0,0,0,0,0,0,0,0,0,1,250,"一杯","dw"],
+["黑咖啡","black coffee kopi o kosong","饮料",2,.1,0,0,0,0,0,2,0,1,250,"一杯","d"],
+["可乐","cola coke","饮料",42,0,0,0,10.6,10.6,0,4,0,4,330,"一罐","d"],
+["无糖可乐","diet cola zero","饮料",.4,0,0,0,0,0,0,4,0,4,330,"一罐","d"],
+["橙汁（100%）","orange juice jus oren","饮料",45,.7,.2,0,10.4,8.4,.2,1,100,1,250,"一杯","d"],
+["珍珠奶茶","bubble tea boba","饮料",72,.6,1.8,1.5,13.5,9,.1,20,0,4,500,"一大杯","d"],
+["拉茶","teh tarik","饮料",64,1.3,1.7,1,10.8,10.5,0,20,0,3,250,"一杯","d"],
+["啤酒","beer bir","饮料",43,.5,0,0,3.6,0,0,4,0,3,330,"一罐","da"]];
+const mk=r=>({zh:r[0],en:r[1],cat:r[2],kcal:r[3],p:r[4],f:r[5],sf:r[6],c:r[7],su:r[8],fi:r[9],na:r[10],fv:r[11],nova:r[12],srv:r[13],sl:r[14],fl:r[15]||''});
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const load=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
+let custom=load('fc-custom',[]);
+let FOODS=RAW.map(mk).concat(custom);
+// ---------- 评分 ----------
+const pts=(v,t)=>t.filter(x=>v>x).length;
+function grade(f){
+  const d=f.fl.includes('d'),kj=f.kcal*4.184;
+  if(f.fl.includes('w'))return{g:'A',s:-99};
+  let N,P,fvp=d?(f.fv>80?10:f.fv>60?4:f.fv>40?2:0):(f.fv>80?5:f.fv>60?2:f.fv>40?1:0);
+  const sf=pts(f.sf,[1,2,3,4,5,6,7,8,9,10]),na=pts(f.na,[90,180,270,360,450,540,630,720,810,900]);
+  const fi=pts(f.fi,[.9,1.9,2.8,3.7,4.7]),pr=pts(f.p,[1.6,3.2,4.8,6.4,8]);
+  if(d){N=pts(kj,[0,30,60,90,120,150,180,210,240,270])+pts(f.su,[0,1.5,3,4.5,6,7.5,9,10.5,12,13.5])+sf+na}
+  else N=pts(kj,[335,670,1005,1340,1675,2010,2345,2680,3015,3350])+pts(f.su,[4.5,9,13.5,18,22.5,27,31,36,40,45])+sf+na;
+  P=(N>=11&&fvp<(d?10:5))?fvp+fi:fvp+fi+pr;
+  const s=N-P;
+  const g=d?(s<=1?'B':s<=5?'C':s<=9?'D':'E'):(s<=-1?'A':s<=2?'B':s<=10?'C':s<=18?'D':'E');
+  return{g,s};
+}
+function judge(f){
+  const {g}=grade(f),d=f.fl.includes('d');
+  let v=g<'C'?0:g==='C'?1:2;const why=[];
+  if(f.fl.includes('a')){v=2;why.push(['neg','含酒精，没有营养益处，建议少喝或不喝'])}
+  if(f.nova===4&&v===0){v=1;why.push(['neu','属于超加工食品，营养不错也建议适量'])}
+  else if(f.nova===4)why.push(['neg','超加工食品，常含添加剂、精制糖和油']);
+  if(f.fl.includes('w'))why.push(['pos','零热量，最好的日常饮品']);
+  if(f.su>(d?5:22.5))why.push(['neg',`糖含量高（每100${d?'ml':'g'} ${f.su}g）`]);
+  else if(f.su>(d?2.5:12.5)&&f.fv<80)why.push(['neu',`含糖量中等（每100${d?'ml':'g'} ${f.su}g）`]);
+  if(f.sf>5)why.push(['neg',`饱和脂肪高（${f.sf}g），多吃不利心血管`]);
+  if(f.na>600)why.push(['neg',`钠含量高（${f.na}mg），注意血压`]);
+  else if(f.na>300)why.push(['neu',`钠含量偏高（${f.na}mg）`]);
+  if(!d&&f.kcal>400)why.push(['neg',`能量密度很高（${f.kcal} kcal/100g），容易吃多`]);
+  if(f.fv>=80&&!f.fl.includes('w'))why.push(['pos',f.cat==='零食甜点'?'坚果类，富含优质脂肪':'天然蔬果，含维生素和矿物质']);
+  if(f.fi>=3)why.push(['pos',`膳食纤维丰富（${f.fi}g），有助饱腹和肠道健康`]);
+  if(f.p>=10)why.push(['pos',`蛋白质丰富（${f.p}g）`]);
+  if(!d&&f.kcal<100&&!f.fl.includes('w'))why.push(['pos','热量低，适合控制体重']);
+  if(!why.length)why.push(['neu','各项营养素都不突出，按正常分量食用即可']);
+  return{g,v,why};
+}
+// ---------- 状态 ----------
+let cur=FOODS.find(f=>f.zh==='椰浆饭'),grams=cur.srv;
+let target=load('fc-target',2000);
+let logs=load('fc-log',{});let undoItem=null;
+const todayLog=()=>logs[today()]||(logs[today()]=[]);
+const VT=['健康','适量','不健康'],VC=['v-good','v-mid','v-bad'];
+function render(){
+  const f=cur,k=grams/100,d=f.fl.includes('d'),u=d?'ml':'g',J=judge(f);
+  const row=(n,key,unit,nrv,cls='')=>{const v=f[key]*k;return`<tr><td class="${cls}">${n}</td><td class="num">${fmt(f[key])} ${unit}</td><td class="num">${fmt(v)} ${unit}</td><td class="num">${nrv?Math.round(v/nrv*100)+'%':''}</td></tr>`};
+  $('label').innerHTML=`<h3>营养成分表</h3><div class="sub">${esc(f.zh)} · ${esc(f.en)}</div>
+  <table><thead><tr><th>项目</th><th>每100${u}</th><th>这份 ${fmt(grams)}${u}</th><th>NRV%</th></tr></thead><tbody>
+  <tr class="big"><td>热量</td><td class="num">${fmt(f.kcal)}</td><td class="num">${Math.round(f.kcal*k)} kcal</td><td class="num">${Math.round(f.kcal*k/2000*100)}%</td></tr>
+  ${row('蛋白质','p','g',60)}${row('脂肪','f','g',60)}${row('饱和脂肪','sf','g',20,'in')}${row('碳水化合物','c','g',300)}${row('糖','su','g',50,'in')}${row('膳食纤维','fi','g',25,'in')}${row('钠','na','mg',2000)}
+  </tbody></table><div class="foot">NRV% 为占每日营养素参考值的百分比（以 2000 kcal 计）。${f.custom?'自定义食物。':f.ai?'AI 根据照片估算的分量和营养数值，误差可能较大，仅供参考。':'数值为常见参考值，做法与品牌不同会有差异。'}</div>`;
+  const opts=[[f.srv*.5,'半份'],[f.srv,f.sl],[f.srv*2,'两份'],[100,'100'+u]];
+  $('portion').innerHTML=`<label for="g">分量</label><span class="gram"><input id="g" type="number" min="1" max="5000" value="${fmt(grams)}"><span>${u}</span></span>`+
+    opts.map(([g,l])=>`<button class="chip" data-g="${g}" aria-pressed="${Math.abs(g-grams)<.01}">${esc(l)}${l.endsWith(u)?'':' '+fmt(g)+u}</button>`).join('');
+  const kc=Math.round(f.kcal*k),pct=Math.round(kc/target*100);
+  $('kcal').innerHTML=`${kc}<small>kcal</small>`;
+  $('of').textContent=`${fmt(grams)}${u} ${f.zh} · 占每日 ${target} kcal 目标的 ${pct}%`;
+  $('meter').style.width=Math.min(pct,100)+'%';
+  $('scale').innerHTML='ABCDE'.split('').map(g=>`<b class="g${g}${g===J.g?' on':''}" aria-label="等级${g}">${g}</b>`).join('');
+  $('verdict').innerHTML=`<span class="pill ${VC[J.v]}">${VT[J.v]}</span><span>营养评级 <b class="num">${J.g}</b>${kc>700?'，这一份热量很高，可以分两次吃或选小份':''}</span>`;
+  $('why').innerHTML=J.why.map(([c,t])=>`<li class="${c}">${esc(t)}</li>`).join('');
+  $('burn').innerHTML=[['快走',4.5],['慢跑',10],['游泳',8]].map(([n,r])=>`<div><b class="num">${Math.round(kc/r)} 分钟</b><span>${n}消耗</span></div>`).join('');
+  $('add').disabled=false;$('add').textContent='加入今日记录';
+}
+const fmt=n=>{n=+n;return Number.isInteger(n)?String(n):String(Math.round(n*10)/10)};
+function renderLog(){
+  const L=todayLog(),tot=L.reduce((a,b)=>a+b.kcal,0),left=target-tot;
+  $('tot').innerHTML=`${tot} <small>/ ${target} kcal · ${left>=0?'还剩 '+left:'已超出 '+(-left)}</small>`;
+  $('tmeter').style.width=Math.min(tot/target*100,100)+'%';
+  $('tmeter').style.background=tot>target?'var(--bad)':'var(--good)';
+  $('log').innerHTML=L.length?L.map((e,i)=>`<li><span class="dot g${e.g}">${e.g}</span><span class="n">${esc(e.n)}<small>${esc(e.amt)} · ${VT[e.v]}</small></span><b class="num">${e.kcal}</b><button class="x" data-i="${i}" aria-label="删除 ${esc(e.n)}">×</button></li>`).join('')
+    :'<li class="empty">今天还没有记录。分析一样食物后点“加入今日记录”。</li>';
+  $('undo').hidden=!undoItem;$('clear').hidden=!L.length;
+  $('target').value=target;
+}
+// ---------- 食物库 ----------
+const CATS=['全部','本地美食','水果','蔬菜','主食','肉蛋豆','奶制品','零食甜点','快餐','饮料','自定义'];
+let cat='全部';
+function renderGrid(){
+  $('cats').innerHTML=CATS.filter(c=>c!=='自定义'||custom.length).map(c=>`<button class="chip" data-c="${c}" aria-pressed="${c===cat}">${c}</button>`).join('');
+  const list=FOODS.filter(f=>cat==='全部'||f.cat===cat);
+  $('grid').innerHTML=list.map(f=>{const g=judge(f).g;return`<button class="food" data-k="${esc(f.zh)}"><span class="dot g${g}">${g}</span><span>${esc(f.zh)}<small class="num">${fmt(f.kcal)} kcal/100${f.fl.includes('d')?'ml':'g'}</small></span></button>`}).join('');
+}
+function pick(f){cur=f;grams=f.srv;render();$('q').value='';closeSug();if(innerWidth<860)document.querySelector('.res').scrollIntoView({behavior:'smooth'});else $('label').scrollIntoView({behavior:'smooth',block:'nearest'})}
+// ---------- 搜索 ----------
+let hits=[],sel=0;
+function closeSug(){$('sug').hidden=true;$('q').setAttribute('aria-expanded','false')}
+function search(){
+  const q=$('q').value.trim().toLowerCase();
+  if(!q){closeSug();return}
+  hits=FOODS.filter(f=>f.zh.toLowerCase().includes(q)||f.en.toLowerCase().includes(q)).slice(0,8);sel=0;
+  $('sug').innerHTML=hits.length?hits.map((f,i)=>{const g=judge(f).g;return`<li role="option" data-i="${i}" aria-selected="${i===sel}"><span class="dot g${g}">${g}</span>${esc(f.zh)} <small>${fmt(f.kcal)} kcal/100${f.fl.includes('d')?'ml':'g'}</small></li>`}).join('')
+    :'<li>没找到这个食物。可以在下方“食物库”里按包装营养标签添加自定义食物。</li>';
+  $('sug').hidden=false;$('q').setAttribute('aria-expanded','true');
+}
+$('q').addEventListener('input',search);
+$('q').addEventListener('keydown',e=>{
+  if($('sug').hidden||!hits.length){if(e.key==='Enter')search();return}
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();sel=(sel+(e.key==='ArrowDown'?1:-1)+hits.length)%hits.length;[...$('sug').children].forEach((li,i)=>li.setAttribute('aria-selected',i===sel))}
+  else if(e.key==='Enter'){e.preventDefault();pick(hits[sel])}
+  else if(e.key==='Escape')closeSug();
+});
+$('sug').addEventListener('mousedown',e=>{const li=e.target.closest('li[data-i]');if(li){e.preventDefault();pick(hits[+li.dataset.i])}});
+$('q').addEventListener('blur',()=>setTimeout(closeSug,150));
+// ---------- 事件 ----------
+$('portion').addEventListener('click',e=>{const b=e.target.closest('[data-g]');if(b){grams=+b.dataset.g;render()}});
+$('portion').addEventListener('change',e=>{if(e.target.id==='g'){const v=+e.target.value;if(v>0){grams=Math.min(v,5000);render()}}});
+$('add').addEventListener('click',()=>{
+  const J=judge(cur),u=cur.fl.includes('d')?'ml':'g';
+  todayLog().push({n:cur.zh,amt:fmt(grams)+u,kcal:Math.round(cur.kcal*grams/100),g:J.g,v:J.v});
+  save('fc-log',logs);undoItem=null;renderLog();$('add').textContent='已加入 ✓';$('add').disabled=true;
+});
+$('log').addEventListener('click',e=>{const b=e.target.closest('.x');if(!b)return;const L=todayLog(),i=+b.dataset.i;undoItem=[i,L.splice(i,1)[0]];save('fc-log',logs);renderLog()});
+$('undo').addEventListener('click',()=>{if(undoItem){todayLog().splice(undoItem[0],0,undoItem[1]);undoItem=null;save('fc-log',logs);renderLog()}});
+let armed=false;
+$('clear').addEventListener('click',()=>{
+  if(!armed){armed=true;$('clear').textContent='再点一次确认清空';setTimeout(()=>{armed=false;$('clear').textContent='清空今天'},3000);return}
+  armed=false;logs[today()]=[];undoItem=null;save('fc-log',logs);$('clear').textContent='清空今天';renderLog();
+});
+$('target').addEventListener('change',e=>{const v=+e.target.value;if(v>=800&&v<=5000){target=v;save('fc-target',v);renderLog();render()}});
+$('cats').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(b){cat=b.dataset.c;renderGrid()}});
+$('grid').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b)pick(FOODS.find(f=>f.zh===b.dataset.k))});
+$('cform').addEventListener('submit',e=>{
+  e.preventDefault();const F=new FormData(e.target),n=k=>Math.max(0,+F.get(k)||0);
+  const f={zh:String(F.get('zh')).trim().slice(0,30),en:'自定义',cat:'自定义',kcal:n('kcal'),p:n('p'),f:n('f'),sf:n('sf'),c:n('c'),su:n('su'),fi:n('fi'),na:n('na'),fv:0,nova:F.get('u')?4:3,srv:n('srv')||100,sl:'一份',fl:F.get('d')?'d':'',custom:1};
+  if(!f.zh)return;
+  custom=custom.filter(x=>x.zh!==f.zh).concat(f);save('fc-custom',custom);
+  FOODS=RAW.map(mk).concat(custom);cat='自定义';renderGrid();e.target.reset();pick(f);
+});
+// ---------- 照片识别 ----------
+let sample=null,photo=[],busy=false;
+if(window.claude&&claude.use)claude.use('sample').then(async s=>{
+  if(!s)return;try{if(!(await s.limits()).images)return}catch(e){return}
+  sample=s;$('up').hidden=false;
+});
+async function shrink(file){
+  try{const img=await createImageBitmap(file),sc=Math.min(1,1024/Math.max(img.width,img.height)),c=document.createElement('canvas');
+    c.width=Math.round(img.width*sc);c.height=Math.round(img.height*sc);c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+    return await new Promise(r=>c.toBlob(b=>r(b||file),'image/jpeg',.85));
+  }catch(e){return file}
+}
+const num=v=>Math.max(0,+v||0);
+function toFood(it){
+  const m=FOODS.find(f=>f.zh===String(it.match||''));
+  const g=Math.min(5000,Math.max(1,Math.round(num(it.grams))||(m?m.srv:100)));
+  if(m)return{food:m,g};
+  const nova=Math.min(4,Math.max(1,Math.round(+it.nova)||3));
+  return{g,food:{zh:String(it.zh||'未知食物').slice(0,30),en:String(it.en||'photo').slice(0,40),cat:'照片识别',kcal:num(it.kcal),p:num(it.p),f:num(it.f),sf:num(it.sf),c:num(it.c),su:num(it.su),fi:num(it.fi),na:num(it.na),fv:Math.min(100,num(it.fv)),nova,srv:g,sl:'照片中',fl:it.drink?'d':'',ai:1}};
+}
+function renderPhoto(){
+  $('pitems').innerHTML=photo.map((x,i)=>{const u=x.food.fl.includes('d')?'ml':'g';return`<button class="chip" data-p="${i}" aria-pressed="${x.food===cur&&x.g===grams}">${esc(x.food.zh)} 约${fmt(x.g)}${u} · ${Math.round(x.food.kcal*x.g/100)} kcal</button>`}).join('')+
+    (photo.length>1?`<button class="chip all" data-all="1">全部加入今日记录</button>`:'');
+}
+$('upbtn').addEventListener('click',()=>{if(!busy)$('file').click()});
+$('file').addEventListener('change',async e=>{
+  const file=e.target.files[0];e.target.value='';if(!file||!sample)return;
+  busy=true;$('upbtn').disabled=true;photo=[];$('pitems').innerHTML='';
+  const old=$('thumb').src;if(old.startsWith('blob:'))URL.revokeObjectURL(old);
+  $('thumb').src=URL.createObjectURL(file);$('shot').hidden=false;$('pstat').textContent='正在识别照片里的食物…';
+  try{
+    const blob=await shrink(file);
+    const prompt=`你是营养师。识别这张照片里的食物和饮料（最多6样），估算每样在照片中可见的分量（克；饮料用毫升）。
+已知食物库名称：${RAW.map(r=>r[0]).join('、')}。如果某样与库里某项是同一种食物，match 填库里的名称（必须完全一致），否则 match 填空字符串。
+无论是否匹配，都给出每100g（饮料每100ml）的营养估计。只返回 JSON，不要其他文字，格式：
+{"items":[{"zh":"中文名","en":"英文名","match":"","grams":200,"drink":false,"kcal":0,"p":0,"f":0,"sf":0,"c":0,"su":0,"fi":0,"na":0,"fv":0,"nova":3}],"note":""}
+p=蛋白质g，f=脂肪g，sf=饱和脂肪g，c=碳水g，su=糖g，fi=膳食纤维g，na=钠mg，fv=蔬菜水果坚果所占百分比(0-100)，nova=加工等级1-4（4为超加工）。
+note 用一句中文说明（例如分量估算依据，或照片里没有食物）。照片里没有食物时 items 为空数组。`;
+    const r=await sample.json(prompt,{images:[blob],modelTier:'default'});
+    const items=(r&&Array.isArray(r.items)?r.items:[]).slice(0,6);
+    photo=items.map(toFood);
+    const note=r&&r.note?String(r.note).slice(0,200):'';
+    if(!photo.length){$('pstat').textContent=note||'没有在照片里认出食物，换一张清楚一点的照片试试。';return}
+    $('pstat').textContent=`认出 ${photo.length} 样食物，点击查看每样的分析。`+(note?' '+note:'');
+    cur=photo[0].food;grams=photo[0].g;render();renderPhoto();
+  }catch(err){
+    const c=err&&err.code;
+    if(c==='not_granted'){$('up').hidden=true;$('shot').hidden=true;sample=null;return}
+    $('pstat').textContent=c==='rate_limited'?'请求太频繁，请稍等一会儿再试。':'识别失败，请重试，或直接用文字搜索。';
+  }finally{busy=false;$('upbtn').disabled=false}
+});
+$('pitems').addEventListener('click',e=>{
+  const b=e.target.closest('[data-p]');
+  if(b){const x=photo[+b.dataset.p];cur=x.food;grams=x.g;render();renderPhoto();return}
+  if(e.target.closest('[data-all]')){
+    for(const x of photo){const J=judge(x.food),u=x.food.fl.includes('d')?'ml':'g';todayLog().push({n:x.food.zh,amt:fmt(x.g)+u,kcal:Math.round(x.food.kcal*x.g/100),g:J.g,v:J.v})}
+    save('fc-log',logs);undoItem=null;renderLog();$('pstat').textContent=`已把 ${photo.length} 样食物加入今日记录。`;
+  }
+});
+$('portion').addEventListener('click',()=>{if(photo.length)renderPhoto()});
+render();renderLog();renderGrid();
+}
+</script>
+</body>
+</html>
