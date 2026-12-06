@@ -126,12 +126,43 @@ summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:
 .form .ck{display:flex;align-items:center;gap:8px;color:var(--ink)}
 .form .ck input{width:22px;height:22px}
 .note{font-size:13px;color:var(--mute)}
-@media(max-width:860px){.main,.cols{grid-template-columns:minmax(0,1fr)}.res{order:-1}}
+/* install banner that drops from the top on phones */
+.ibar{position:fixed;top:0;left:8px;right:8px;max-width:520px;margin:8px auto 0;z-index:40;display:flex;align-items:center;gap:12px;padding:12px 8px 12px 14px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:16px;box-shadow:0 18px 40px -12px rgba(0,0,0,.5);transform:translateY(calc(-100% - 24px));transition:transform .55s cubic-bezier(.2,.9,.3,1.15)}
+.ibar.show{transform:none}
+.ibar[hidden]{display:none}
+.ibar img{width:44px;height:44px;border-radius:10px;flex:none}
+.it{flex:1;display:grid;line-height:1.35}.it span{font-size:14px;color:var(--mute)}
+.ibar .btn{padding:0 16px}
+/* fold-down sections on phones */
+.fh{all:unset;display:flex;align-items:center;gap:10px;width:100%;font:inherit;box-sizing:border-box}
+.fh.mob,.fsum,.chev{display:none}
+@keyframes dd{from{opacity:0;transform:translateY(-10px)}}
+@media(max-width:860px){.main,.cols{grid-template-columns:minmax(0,1fr)}.res{order:-1}
+  .fh,.fh.mob{display:flex;cursor:pointer;min-height:52px}
+  .fh:focus-visible{outline:3px solid var(--mid);outline-offset:2px;border-radius:8px}
+  .fsum{display:inline;margin-left:auto;font:600 15px "Noto Sans SC",sans-serif;color:var(--mute);letter-spacing:0;text-align:right}
+  .chev{display:block;flex:none;width:11px;height:11px;margin:0 6px 5px 4px;border-right:2.5px solid currentColor;border-bottom:2.5px solid currentColor;transform:rotate(45deg);transition:transform .3s}
+  .fold.shut .chev{transform:rotate(-45deg);margin-bottom:0}
+  .fold.shut .fb{display:none}
+  .fold:not(.shut) .fb{animation:dd .35s ease-out}
+  .fold.card{border:1.5px solid var(--line);border-radius:14px;padding:0 14px}
+  .fold.card:not(.shut){padding-bottom:14px}
+  .fold.card .fh{font-weight:800;font-size:18px}
+  .cols>.fold{border-bottom:1.5px solid var(--line)}
+  .cols>.fold h2{margin:0}
+  .cols>.fold:not(.shut){padding-bottom:18px}
+}
 @media(max-width:420px){.burn b{font-size:20px}.label h3{font-size:24px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
+<div class="ibar" id="ibar" role="dialog" aria-label="安装 App" hidden>
+  <img src="icons/icon-192.png" alt="">
+  <div class="it"><b>把「食物热量」装到手机</b><span id="ibtxt">像 App 一样从主屏幕打开，没网也能用</span></div>
+  <button class="btn pri" id="ibinst" type="button">安装</button>
+  <button class="x" id="ibx" type="button" aria-label="关闭安装提示">×</button>
+</div>
 <header class="band">
   <div class="wrap">
     <h1>这份食物有多少卡路里？健康吗？</h1>
@@ -158,7 +189,10 @@ summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:
 
 <section class="band">
   <div class="wrap main">
-    <div class="label" id="label"></div>
+    <div class="fold card" id="f-label" data-def="shut">
+      <button class="fh mob" type="button" aria-controls="label">营养成分表<span class="fsum" id="sum-label"></span><i class="chev"></i></button>
+      <div class="fb"><div class="label" id="label"></div></div>
+    </div>
     <div class="res">
       <div class="portion" id="portion"></div>
       <div class="kcal num" id="kcal"></div>
@@ -175,8 +209,9 @@ summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:
 
 <section class="band" style="background:var(--soft)">
   <div class="wrap cols">
-    <div>
-      <h2>今日记录</h2>
+    <div class="fold" id="f-log" data-def="shut">
+      <h2><button class="fh" type="button" aria-controls="b-log">今日记录<span class="fsum num" id="sum-log"></span><i class="chev"></i></button></h2>
+      <div class="fb" id="b-log">
       <div class="logtop">
         <div class="tot num" id="tot"></div>
         <label class="tgt">每日目标 <input id="target" type="number" min="800" max="5000" step="50" class="num"> kcal</label>
@@ -187,9 +222,11 @@ summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:
         <button class="btn" id="undo" hidden>撤销删除</button>
         <button class="btn" id="clear">清空今天</button>
       </div>
+      </div>
     </div>
-    <div>
-      <h2>食物库</h2>
+    <div class="fold" id="f-lib" data-def="shut">
+      <h2><button class="fh" type="button" aria-controls="b-lib">食物库<span class="fsum" id="sum-lib"></span><i class="chev"></i></button></h2>
+      <div class="fb" id="b-lib">
       <div class="cats" id="cats"></div>
       <div class="grid" id="grid"></div>
       <details id="cust">
@@ -210,6 +247,7 @@ summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:
           <div class="wide"><button class="btn pri" type="submit">添加并分析</button></div>
         </form>
       </details>
+      </div>
     </div>
   </div>
 </section>
@@ -361,6 +399,7 @@ function render(){
   $('why').innerHTML=J.why.map(([c,t])=>`<li class="${c}">${esc(t)}</li>`).join('');
   $('burn').innerHTML=[['快走',4.5],['慢跑',10],['游泳',8]].map(([n,r])=>`<div><b class="num">${Math.round(kc/r)} 分钟</b><span>${n}消耗</span></div>`).join('');
   $('add').disabled=false;$('add').textContent='加入今日记录';
+  $('sum-label').textContent=`蛋白质 ${fmt(f.p*k)}g · 钠 ${Math.round(f.na*k)}mg`;
 }
 const fmt=n=>{n=+n;return Number.isInteger(n)?String(n):String(Math.round(n*10)/10)};
 function renderLog(){
@@ -372,6 +411,7 @@ function renderLog(){
     :'<li class="empty">今天还没有记录。分析一样食物后点“加入今日记录”。</li>';
   $('undo').hidden=!undoItem;$('clear').hidden=!L.length;
   $('target').value=target;
+  $('sum-log').textContent=`${tot} / ${target} kcal`;
 }
 // ---------- 食物库 ----------
 const CATS=['全部','本地美食','水果','蔬菜','主食','肉蛋豆','奶制品','零食甜点','快餐','饮料','自定义'];
@@ -379,6 +419,7 @@ let cat='全部';
 function renderGrid(){
   $('cats').innerHTML=CATS.filter(c=>c!=='自定义'||custom.length).map(c=>`<button class="chip" data-c="${c}" aria-pressed="${c===cat}">${c}</button>`).join('');
   const list=FOODS.filter(f=>cat==='全部'||f.cat===cat);
+  $('sum-lib').textContent=`${FOODS.length} 种食物`;
   $('grid').innerHTML=list.map(f=>{const g=judge(f).g;return`<button class="food" data-k="${esc(f.zh)}"><span class="dot g${g}">${g}</span><span>${esc(f.zh)}<small class="num">${fmt(f.kcal)} kcal/100${f.fl.includes('d')?'ml':'g'}</small></span></button>`}).join('');
 }
 function pick(f){cur=f;grams=f.srv;render();$('q').value='';closeSug();if(innerWidth<860)document.querySelector('.res').scrollIntoView({behavior:'smooth'});else $('label').scrollIntoView({behavior:'smooth',block:'nearest'})}
@@ -489,14 +530,47 @@ $('pitems').addEventListener('click',e=>{
 $('portion').addEventListener('click',()=>{if(photo.length)renderPhoto()});
 // ---------- PWA ----------
 if('serviceWorker' in navigator&&location.protocol==='https:'){try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}}
-let deferred=null;
+let deferred=null,ios=false;
 const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
-window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;$('inst').hidden=false;$('install').hidden=false});
-window.addEventListener('appinstalled',()=>{deferred=null;$('inst').hidden=true});
-$('install').addEventListener('click',async()=>{if(!deferred)return;deferred.prompt();try{await deferred.userChoice}catch(e){}deferred=null;$('inst').hidden=true});
-if(!standalone&&/iphone|ipad|ipod/i.test(navigator.userAgent)&&location.protocol==='https:'&&!location.hostname.endsWith('claude.ai')){
-  $('inst').hidden=false;$('install').hidden=true;$('insthint').textContent='在 Safari 里点“分享”按钮，再选“添加到主屏幕”，就能像 App 一样使用。';
+const mob=()=>matchMedia('(max-width:860px)').matches;
+const dismissed=()=>Date.now()-(+load('fc-inst-dismiss',0))<7*864e5;
+function headerInstall(){
+  $('inst').hidden=false;$('install').hidden=ios;
+  if(ios)$('insthint').textContent='在 Safari 里点“分享”按钮，再选“添加到主屏幕”，就能像 App 一样使用。';
 }
+function offerInstall(){
+  if(standalone)return;
+  if(!mob()||dismissed()){headerInstall();return}
+  if(ios){$('ibinst').hidden=true;$('ibtxt').textContent='点 Safari 的“分享”按钮，再选“添加到主屏幕”'}
+  $('ibar').hidden=false;
+  setTimeout(()=>$('ibar').classList.add('show'),900);
+}
+function closeBar(remember){
+  $('ibar').classList.remove('show');setTimeout(()=>{$('ibar').hidden=true},550);
+  if(remember){save('fc-inst-dismiss',Date.now());headerInstall()}
+}
+async function doInstall(){
+  if(!deferred)return;deferred.prompt();
+  try{await deferred.userChoice}catch(e){}
+  deferred=null;closeBar(false);$('inst').hidden=true;
+}
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;offerInstall()});
+window.addEventListener('appinstalled',()=>{deferred=null;closeBar(false);$('inst').hidden=true});
+$('install').addEventListener('click',doInstall);
+$('ibinst').addEventListener('click',doInstall);
+$('ibx').addEventListener('click',()=>closeBar(true));
+if(!standalone&&/iphone|ipad|ipod/i.test(navigator.userAgent)&&location.protocol==='https:'&&!location.hostname.endsWith('claude.ai')){ios=true;offerInstall()}
+// ---------- 手机折叠区块 ----------
+const folds=load('fc-folds',{});
+function setFold(el,open){el.classList.toggle('shut',!open);el.querySelector('.fh').setAttribute('aria-expanded',String(open))}
+document.querySelectorAll('.fold').forEach(el=>{
+  setFold(el,el.id in folds?folds[el.id]:el.dataset.def!=='shut');
+  el.querySelector('.fh').addEventListener('click',()=>{
+    if(!mob())return;
+    const open=el.classList.contains('shut');setFold(el,open);folds[el.id]=open;save('fc-folds',folds);
+    if(open)el.scrollIntoView({behavior:'smooth',block:'nearest'});
+  });
+});
 render();renderLog();renderGrid();
 }
 </script>

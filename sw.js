@@ -1,5 +1,5 @@
 // 食物热量 PWA service worker：页面优先联网（拿到最新版），离线时用缓存；字体和图标缓存优先。
-const CACHE = 'food-calorie-v1';
+const CACHE = 'food-calorie-v2';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png', './icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
