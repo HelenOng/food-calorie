@@ -4,6 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>食物热量与健康分析</title>
+<meta name="description" content="查询食物卡路里，并分析它属于健康还是不健康的食物">
+<meta name="theme-color" content="#1d5c3a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="食物热量">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800;900&family=Noto+Sans+SC:wght@400;500;700;900&display=swap" rel="stylesheet">
@@ -135,6 +144,10 @@ summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:
       <button class="btn upbtn" id="upbtn" type="button">上传或拍摄食物照片</button>
       <input type="file" id="file" accept="image/*" hidden>
       <span>AI 会识别照片里的食物，并估算分量和热量</span>
+    </div>
+    <div class="up" id="inst" hidden>
+      <button class="btn upbtn" id="install" type="button">安装到手机 / 电脑</button>
+      <span id="insthint">安装后像普通 App 一样从主屏幕打开，没网也能用</span>
     </div>
     <div class="shot" id="shot" hidden>
       <img id="thumb" alt="上传的食物照片">
@@ -474,6 +487,16 @@ $('pitems').addEventListener('click',e=>{
   }
 });
 $('portion').addEventListener('click',()=>{if(photo.length)renderPhoto()});
+// ---------- PWA ----------
+if('serviceWorker' in navigator&&location.protocol==='https:'){try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}}
+let deferred=null;
+const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;$('inst').hidden=false;$('install').hidden=false});
+window.addEventListener('appinstalled',()=>{deferred=null;$('inst').hidden=true});
+$('install').addEventListener('click',async()=>{if(!deferred)return;deferred.prompt();try{await deferred.userChoice}catch(e){}deferred=null;$('inst').hidden=true});
+if(!standalone&&/iphone|ipad|ipod/i.test(navigator.userAgent)&&location.protocol==='https:'&&!location.hostname.endsWith('claude.ai')){
+  $('inst').hidden=false;$('install').hidden=true;$('insthint').textContent='在 Safari 里点“分享”按钮，再选“添加到主屏幕”，就能像 App 一样使用。';
+}
 render();renderLog();renderGrid();
 }
 </script>
